@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DONOR
+  NGO
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  DEACTIVATED
+}
+
+enum FoodType {
+  VEGETARIAN
+  NON_VEGETARIAN
+  VEGAN
+}
+
+enum DonationStatus {
+  AVAILABLE
+  UNAVAILABLE
+  EXPIRED
+  COMPLETED
+  CANCELLED
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  READY_FOR_PICKUP
+  COMPLETED
+  CANCELLED
+}
+
+enum QuantityUnit {
+  KG
+  GRAMS
+  LITERS
+  PLATES
+  PACKETS
+  PIECES
+  BOXES
+}
+
+model User {
+  id            String        @id @default(uuid())
+  name          String
+  email         String        @unique
+  password      String
+  phone         String?
+  role          Role
+  organization  String?
+  address       String?
+  city          String?
+  profileImage  String?
+  status        AccountStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  donations     FoodDonation[]
+  requests      FoodRequest[]
+  notifications Notification[]
+  statusChanges StatusHistory[]
+
+  @@index([role])
+  @@index([email])
+}
+
+model FoodCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  donations FoodDonation[]
+}
+
+model FoodDonation {
+  id                String         @id @default(uuid())
+  donor             User           @relation(fields: [donorId], references: [id])
+  donorId           String
+  category          FoodCategory   @relation(fields: [categoryId], references: [id])
+  categoryId        String
+
+  foodName          String
+  description       String?      @db.Text
+  quantity          Float
+  quantityUnit      QuantityUnit
+  originalQuantity  Float
+  foodType          FoodType
+
+  preparedAt        DateTime
+  expiresAt         DateTime
+  pickupStart       DateTime
+  pickupEnd         DateTime
+
+  pickupAddress     String
+  city              String
+  imageUrl          String?
+  notes             String?      @db.Text
+
+  status            DonationStatus @default(AVAILABLE)
+
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  requests          FoodRequest[]
+  statusHistory     StatusHistory[]
+
+  @@index([status])
+  @@index([city])
+  @@index([categoryId])
+  @@index([expiresAt])
+}
+
+model FoodRequest {
+  id                  String        @id @default(uuid())
+  ngo                 User          @relation(fields: [ngoId], references: [id])
+  ngoId               String
+  donation            FoodDonation  @relation(fields: [donationId], references: [id])
+  donationId          String
+
+  requestedQuantity   Float
+  beneficiaries        Int
+  purpose             String?      @db.Text
+  preferredPickupTime DateTime?
+  message             String?      @db.Text
+
+  status              RequestStatus @default(PENDING)
+
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  statusHistory       StatusHistory[]
+
+  @@index([status])
+  @@index([ngoId])
+  @@index([donationId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  title     String
+  message   String   @db.Text
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([read])
+}
+
+model StatusHistory {
+  id           String        @id @default(uuid())
+  donation     FoodDonation? @relation(fields: [donationId], references: [id])
+  donationId   String?
+  request      FoodRequest?  @relation(fields: [requestId], references: [id])
+  requestId    String?
+  changedBy    User?         @relation(fields: [changedById], references: [id])
+  changedById  String?
+  fromStatus   String?
+  toStatus     String
+  note         String?
+  createdAt    DateTime      @default(now())
+
+  @@index([donationId])
+  @@index([requestId])
+}
